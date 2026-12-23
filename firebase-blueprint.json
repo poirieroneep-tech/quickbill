@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Solo service provider profile, billing defaults, payment handle, and monetization tier preview state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "businessName": { "type": "string", "description": "Display business name printed on quotes and PDF invoices." },
+        "ownerName": { "type": "string", "description": "Owner contact name." },
+        "specialty": { "type": "string", "description": "Service niche (e.g., Mobile Detailing, Handyman, Lawn Care)." },
+        "paymentHandle": { "type": "string", "description": "Payment instructions or link printed on invoices (Venmo, PayPal, Zelle, Cash)." },
+        "defaultTaxPercent": { "type": "number", "description": "Default tax percentage applied to new quotes (0-35)." },
+        "defaultHourlyRate": { "type": "number", "description": "Default hourly rate used in calculator (0-2000)." },
+        "phone": { "type": "string", "description": "Optional business phone printed on PDFs." },
+        "email": { "type": "string", "description": "Optional business email printed on PDFs." },
+        "proPreviewEnabled": { "type": "boolean", "description": "Preview flag for testing Pro tier features prior to Play Billing launch." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "businessName", "ownerName", "specialty", "paymentHandle", "defaultTaxPercent", "defaultHourlyRate", "createdAt", "updatedAt"]
+    },
+    "InvoiceDoc": {
+      "title": "InvoiceDoc",
+      "description": "Client quote or invoice document with itemized line items, profit margin calculation, and status lifecycle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this document." },
+        "docNumber": { "type": "string", "description": "Sequential display reference such as QB-1001." },
+        "docType": { "type": "string", "enum": ["QUOTE", "INVOICE"], "description": "Document type." },
+        "status": { "type": "string", "enum": ["DRAFT", "SENT", "ACCEPTED", "PAID", "OVERDUE"], "description": "Document status; PAID is terminal and locked from financial edits." },
+        "clientName": { "type": "string", "description": "Client full name or company." },
+        "clientEmail": { "type": "string", "description": "Optional client email." },
+        "clientPhone": { "type": "string", "description": "Optional client phone." },
+        "serviceTitle": { "type": "string", "description": "Short headline for the job." },
+        "lineItems": { "type": "array", "description": "Bounded list (max 25) of line item maps with description, quantity, and unitPrice." },
+        "subtotal": { "type": "number", "description": "Sum of line item totals." },
+        "taxPercent": { "type": "number", "description": "Tax percentage (0-35)." },
+        "taxAmount": { "type": "number", "description": "Computed tax amount." },
+        "discountAmount": { "type": "number", "description": "Flat discount amount." },
+        "total": { "type": "number", "description": "Final total due from client." },
+        "estimatedCost": { "type": "number", "description": "Estimated materials and direct expenses for profit calculation." },
+        "depositPercent": { "type": "number", "description": "Optional upfront deposit percentage requested (0-100)." },
+        "dueDays": { "type": "integer", "description": "Net payment terms in days (0-365)." },
+        "notes": { "type": "string", "description": "Optional terms or thank-you note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "docNumber", "docType", "status", "clientName", "serviceTitle", "lineItems", "subtotal", "taxPercent", "taxAmount", "discountAmount", "total", "estimatedCost", "dueDays", "createdAt", "updatedAt"]
+    },
+    "ClientLead": {
+      "title": "ClientLead",
+      "description": "Sales lead tracked in the solo pro follow-up pipeline.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this lead." },
+        "clientName": { "type": "string", "description": "Prospect name." },
+        "contactInfo": { "type": "string", "description": "Optional phone, email, or handle." },
+        "jobSummary": { "type": "string", "description": "Brief scope of work requested." },
+        "estimatedValue": { "type": "number", "description": "Estimated deal value." },
+        "stage": { "type": "string", "enum": ["NEW", "QUOTED", "WON", "LOST"], "description": "Current pipeline stage." },
+        "followUpNote": { "type": "string", "description": "Optional follow-up reminder note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "clientName", "jobSummary", "estimatedValue", "stage", "createdAt", "updatedAt"]
+    },
+    "ServiceTemplate": {
+      "title": "ServiceTemplate",
+      "description": "Reusable custom service package template for instant one-tap quoting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this template." },
+        "title": { "type": "string", "description": "Service package name." },
+        "category": { "type": "string", "description": "Service niche category." },
+        "description": { "type": "string", "description": "Optional scope description." },
+        "basePrice": { "type": "number", "description": "Recommended price to charge." },
+        "materialCost": { "type": "number", "description": "Direct material or supply cost." },
+        "estimatedHours": { "type": "number", "description": "Estimated hours required." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "category", "basePrice", "materialCost", "estimatedHours", "createdAt", "updatedAt"]
+    },
+    "JobExpense": {
+      "title": "JobExpense",
+      "description": "Tracked business or job material expense for real net profit and tax-deductible CSV exports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this expense." },
+        "title": { "type": "string", "description": "Short item or purchase description." },
+        "vendor": { "type": "string", "description": "Optional store or supplier name (e.g., Home Depot)." },
+        "category": { "type": "string", "enum": ["MATERIALS", "HARDWARE", "PAINT", "PLUMBING", "FUEL", "TOOLS", "DISPOSAL", "SUBCONTRACTOR", "OTHER"], "description": "Expense category." },
+        "amount": { "type": "number", "description": "Total dollar amount spent." },
+        "jobRef": { "type": "string", "description": "Optional invoice/quote number linked to this cost." },
+        "deductible": { "type": "boolean", "description": "Whether marked tax-deductible for CSV export." },
+        "notes": { "type": "string", "description": "Optional receipt note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "category", "amount", "deductible", "createdAt", "updatedAt"]
+    },
+    "MileageTrip": {
+      "title": "MileageTrip",
+      "description": "Tracked business vehicle trip for IRS standard mileage tax deductions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this trip." },
+        "description": { "type": "string", "description": "Route or trip purpose summary." },
+        "purpose": { "type": "string", "enum": ["JOB_SITE", "SUPPLY_RUN", "ESTIMATE_WALKTHROUGH", "DISPOSAL_HAUL", "OTHER"], "description": "Trip category." },
+        "miles": { "type": "number", "description": "Total business miles driven (> 0)." },
+        "ratePerMile": { "type": "number", "description": "Deduction rate per mile (e.g., 0.70)." },
+        "jobRef": { "type": "string", "description": "Optional invoice/quote number linked to this trip." },
+        "notes": { "type": "string", "description": "Optional odometer or client note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "description", "purpose", "miles", "ratePerMile", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/BusinessProfile" },
+      "description": "Stores the signed-in user's business profile document (settings)."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/InvoiceDoc" },
+      "description": "Stores user-owned quotes and invoices."
+    },
+    "/users/{userId}/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/ClientLead" },
+      "description": "Stores user-owned client leads for the follow-up pipeline."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/ServiceTemplate" },
+      "description": "Stores user-owned reusable service pricing templates."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/JobExpense" },
+      "description": "Stores user-owned job expenses for real profit and tax-year CSV exports."
+    },
+    "/users/{userId}/mileage/{tripId}": {
+      "schema": { "$ref": "#/entities/MileageTrip" },
+      "description": "Stores user-owned business mileage trips for tax-year CSV exports."
+    }
+  }
+}

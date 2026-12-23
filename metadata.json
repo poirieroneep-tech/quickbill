@@ -1,0 +1,6 @@
+{
+  "name": "QuickBill",
+  "description": "Instant quotes, PDF invoices, hustle rate calculator, and client pipeline for solo service pros.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

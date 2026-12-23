@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNumber(v) {
+      return v is int || v is float;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---- Entity Validators ----
+    function isValidBusinessProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80 &&
+             data.ownerName is string && data.ownerName.size() <= 80 &&
+             data.specialty is string && data.specialty.size() <= 60 &&
+             data.paymentHandle is string && data.paymentHandle.size() <= 120 &&
+             isNumber(data.defaultTaxPercent) && data.defaultTaxPercent >= 0 && data.defaultTaxPercent <= 35 &&
+             isNumber(data.defaultHourlyRate) && data.defaultHourlyRate >= 0 && data.defaultHourlyRate <= 2000 &&
+             isOptionalString(data, 'phone', 40) &&
+             isOptionalString(data, 'email', 120) &&
+             (!('proPreviewEnabled' in data) || data.proPreviewEnabled is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInvoiceDoc(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.docNumber is string && data.docNumber.size() >= 1 && data.docNumber.size() <= 30 &&
+             data.docType is string && data.docType in ['QUOTE', 'INVOICE'] &&
+             data.status is string && data.status in ['DRAFT', 'SENT', 'ACCEPTED', 'PAID', 'OVERDUE'] &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             isOptionalString(data, 'clientEmail', 120) &&
+             isOptionalString(data, 'clientPhone', 40) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 120 &&
+             data.lineItems is list && data.lineItems.size() <= 25 &&
+             (data.lineItems.size() == 0 || data.lineItems[0] is map) &&
+             isNumber(data.subtotal) && data.subtotal >= 0 && data.subtotal <= 10000000 &&
+             isNumber(data.taxPercent) && data.taxPercent >= 0 && data.taxPercent <= 35 &&
+             isNumber(data.taxAmount) && data.taxAmount >= 0 && data.taxAmount <= 10000000 &&
+             isNumber(data.discountAmount) && data.discountAmount >= 0 && data.discountAmount <= 10000000 &&
+             isNumber(data.total) && data.total >= 0 && data.total <= 10000000 &&
+             isNumber(data.estimatedCost) && data.estimatedCost >= 0 && data.estimatedCost <= 10000000 &&
+             (!('depositPercent' in data) || (isNumber(data.depositPercent) && data.depositPercent >= 0 && data.depositPercent <= 100)) &&
+             data.dueDays is int && data.dueDays >= 0 && data.dueDays <= 365 &&
+             isOptionalString(data, 'notes', 800) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClientLead(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             isOptionalString(data, 'contactInfo', 120) &&
+             data.jobSummary is string && data.jobSummary.size() >= 1 && data.jobSummary.size() <= 200 &&
+             isNumber(data.estimatedValue) && data.estimatedValue >= 0 && data.estimatedValue <= 10000000 &&
+             data.stage is string && data.stage in ['NEW', 'QUOTED', 'WON', 'LOST'] &&
+             isOptionalString(data, 'followUpNote', 500) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidServiceTemplate(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             isOptionalString(data, 'description', 300) &&
+             isNumber(data.basePrice) && data.basePrice >= 0 && data.basePrice <= 1000000 &&
+             isNumber(data.materialCost) && data.materialCost >= 0 && data.materialCost <= 1000000 &&
+             isNumber(data.estimatedHours) && data.estimatedHours >= 0 && data.estimatedHours <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidJobExpense(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             isOptionalString(data, 'vendor', 80) &&
+             data.category is string && data.category in ['MATERIALS', 'HARDWARE', 'PAINT', 'PLUMBING', 'FUEL', 'TOOLS', 'DISPOSAL', 'SUBCONTRACTOR', 'OTHER'] &&
+             isNumber(data.amount) && data.amount > 0 && data.amount <= 1000000 &&
+             isOptionalString(data, 'jobRef', 30) &&
+             data.deductible is bool &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMileageTrip(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 120 &&
+             data.purpose is string && data.purpose in ['JOB_SITE', 'SUPPLY_RUN', 'ESTIMATE_WALKTHROUGH', 'DISPOSAL_HAUL', 'OTHER'] &&
+             isNumber(data.miles) && data.miles > 0 && data.miles <= 10000 &&
+             isNumber(data.ratePerMile) && data.ratePerMile >= 0 && data.ratePerMile <= 5 &&
+             isOptionalString(data, 'jobRef', 30) &&
+             isOptionalString(data, 'notes', 300) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // ---- User-Scoped Subcollections ----
+    match /users/{userId} {
+      // Business profile & preferences
+      match /profile/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll(['userId', 'businessName', 'ownerName', 'specialty', 'paymentHandle', 'defaultTaxPercent', 'defaultHourlyRate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessName', 'ownerName', 'specialty', 'paymentHandle', 'defaultTaxPercent', 'defaultHourlyRate', 'phone', 'email', 'proPreviewEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidBusinessProfile(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidBusinessProfile(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'ownerName', 'specialty', 'paymentHandle', 'defaultTaxPercent', 'defaultHourlyRate', 'phone', 'email', 'proPreviewEnabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // Quotes & Invoices
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         incoming().keys().hasAll(['userId', 'docNumber', 'docType', 'status', 'clientName', 'serviceTitle', 'lineItems', 'subtotal', 'taxPercent', 'taxAmount', 'discountAmount', 'total', 'estimatedCost', 'dueDays', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'docNumber', 'docType', 'status', 'clientName', 'clientEmail', 'clientPhone', 'serviceTitle', 'lineItems', 'subtotal', 'taxPercent', 'taxAmount', 'discountAmount', 'total', 'estimatedCost', 'depositPercent', 'dueDays', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidInvoiceDoc(incoming());
+        // Terminal state lock: PAID receipts cannot be mutated financially.
+        allow update: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         existing().status != 'PAID' &&
+                         isValidInvoiceDoc(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: status transition / convert quote to invoice
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'docType', 'updatedAt']) ||
+                           // Action: full edit while unpaid
+                           incoming().diff(existing()).affectedKeys().hasOnly(['docNumber', 'docType', 'status', 'clientName', 'clientEmail', 'clientPhone', 'serviceTitle', 'lineItems', 'subtotal', 'taxPercent', 'taxAmount', 'discountAmount', 'total', 'estimatedCost', 'depositPercent', 'dueDays', 'notes', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      // Client Leads Pipeline
+      match /leads/{leadId} {
+        allow get: if isOwner(userId) && isValidId(leadId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(leadId) &&
+                         incoming().keys().hasAll(['userId', 'clientName', 'jobSummary', 'estimatedValue', 'stage', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'clientName', 'contactInfo', 'jobSummary', 'estimatedValue', 'stage', 'followUpNote', 'createdAt', 'updatedAt']) &&
+                         isValidClientLead(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(leadId) &&
+                         isValidClientLead(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: advance pipeline stage
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt']) ||
+                           // Action: edit lead details
+                           incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'contactInfo', 'jobSummary', 'estimatedValue', 'stage', 'followUpNote', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(leadId);
+      }
+
+      // Reusable Service Templates
+      match /templates/{templateId} {
+        allow get: if isOwner(userId) && isValidId(templateId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'basePrice', 'materialCost', 'estimatedHours', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'category', 'description', 'basePrice', 'materialCost', 'estimatedHours', 'createdAt', 'updatedAt']) &&
+                         isValidServiceTemplate(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         isValidServiceTemplate(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'basePrice', 'materialCost', 'estimatedHours', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(templateId);
+      }
+
+      // Job Expenses & Receipts (for real profit & tax CSV export)
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(expenseId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'amount', 'deductible', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'vendor', 'category', 'amount', 'jobRef', 'deductible', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidJobExpense(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(expenseId) &&
+                         isValidJobExpense(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'vendor', 'category', 'amount', 'jobRef', 'deductible', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(expenseId);
+      }
+
+      // Business Mileage & Vehicle Log
+      match /mileage/{tripId} {
+        allow get: if isOwner(userId) && isValidId(tripId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(tripId) &&
+                         incoming().keys().hasAll(['userId', 'description', 'purpose', 'miles', 'ratePerMile', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'description', 'purpose', 'miles', 'ratePerMile', 'jobRef', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidMileageTrip(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(tripId) &&
+                         isValidMileageTrip(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['description', 'purpose', 'miles', 'ratePerMile', 'jobRef', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(tripId);
+      }
+    }
+  }
+}
